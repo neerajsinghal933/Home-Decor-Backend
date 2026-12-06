@@ -12,7 +12,12 @@ import org.springframework.data.repository.query.Param;
 import jakarta.persistence.LockModeType;
 
 public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpecificationExecutor<Product> {
+  long countByCategoryIdAndStatus(Long categoryId, ProductStatus status);
+
   Optional<Product> findBySlugAndStatus(String slug, ProductStatus status);
+
+  @Query(value = "select * from products where normalized_name = lower(trim(:name))", nativeQuery = true)
+  Optional<Product> findByNormalizedName(@Param("name") String name);
 
   @Lock(LockModeType.OPTIMISTIC)
   @Query("select p from Product p where p.id = :id")

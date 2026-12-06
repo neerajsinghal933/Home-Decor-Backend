@@ -1,6 +1,8 @@
 package com.innernest.decor.catalog;
 
 import java.math.BigDecimal;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.time.Instant;
 
@@ -8,6 +10,7 @@ public record ProductResponse(
     Long id,
     String sku,
     String slug,
+    String productPath,
     String name,
     String description,
     String type,
@@ -39,6 +42,7 @@ public record ProductResponse(
         product.getId(),
         product.getSku(),
         product.getSlug(),
+        "#product/" + URLEncoder.encode(product.getName(), StandardCharsets.UTF_8).replace("+", "%20"),
         product.getName(),
         product.getDescription(),
         product.getCategory().getName(),

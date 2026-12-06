@@ -66,6 +66,7 @@ public class RazorpayPaymentAttemptService {
     attempt.setCustomerName(request.fullName());
     attempt.setCustomerPhone(request.phone());
     attempt.setCustomerEmail(request.email());
+    attempt.setCountry(countryCodeOrIndia(request.country()));
     attempt.setAddress(request.address());
     attempt.setCity(request.city());
     attempt.setState(request.state());
@@ -172,6 +173,7 @@ public class RazorpayPaymentAttemptService {
     order.setCustomerName(attempt.getCustomerName());
     order.setCustomerPhone(attempt.getCustomerPhone());
     order.setCustomerEmail(attempt.getCustomerEmail());
+    order.setCountry(attempt.getCountry());
     order.setAddress(attempt.getAddress());
     order.setCity(attempt.getCity());
     order.setState(attempt.getState());
@@ -235,6 +237,7 @@ public class RazorpayPaymentAttemptService {
     if (!Objects.equals(attempt.getCustomerName(), request.fullName())
         || !Objects.equals(attempt.getCustomerPhone(), request.phone())
         || !Objects.equals(attempt.getCustomerEmail(), request.email())
+        || !Objects.equals(attempt.getCountry(), countryCodeOrIndia(request.country()))
         || !Objects.equals(attempt.getAddress(), request.address())
         || !Objects.equals(attempt.getCity(), request.city())
         || !Objects.equals(attempt.getState(), request.state())
@@ -269,6 +272,10 @@ public class RazorpayPaymentAttemptService {
 
   private String normalizedPromo(String promoCode) {
     return promoCode == null || promoCode.isBlank() ? null : promoCode.trim().toUpperCase();
+  }
+
+  private String countryCodeOrIndia(String value) {
+    return value == null || value.isBlank() ? "IN" : value.trim().toUpperCase(java.util.Locale.ROOT);
   }
 
   private String blankDefault(String value, String fallback) {

@@ -42,6 +42,11 @@ public class CatalogController {
     return service.product(id);
   }
 
+  @GetMapping("/products/by-name")
+  ProductResponse productByName(@RequestParam String name) {
+    return service.productByName(name);
+  }
+
   @GetMapping("/products/slug/{slug}")
   ProductResponse productBySlug(@PathVariable String slug) {
     return service.productBySlug(slug);

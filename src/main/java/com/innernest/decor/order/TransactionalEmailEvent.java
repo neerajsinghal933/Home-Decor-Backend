@@ -13,6 +13,7 @@ public class TransactionalEmailEvent {
   @Column(nullable = false, length = 180) private String recipient;
   @Column(nullable = false) private String subject;
   @Column(nullable = false, columnDefinition = "TEXT") private String body;
+  @Column(name = "html_body", columnDefinition = "TEXT") private String htmlBody;
   @Enumerated(EnumType.STRING) @Column(name = "delivery_status", nullable = false) private TransactionalEmailStatus deliveryStatus = TransactionalEmailStatus.QUEUED;
   @Column(nullable = false) private int attempts;
   @Column(name = "last_error", length = 500) private String lastError;
@@ -23,11 +24,16 @@ public class TransactionalEmailEvent {
   TransactionalEmailEvent(String key, String type, String recipient, String subject, String body) {
     this.eventKey = key; this.eventType = type; this.recipient = recipient; this.subject = subject; this.body = body;
   }
+  TransactionalEmailEvent(String key, String type, String recipient, String subject, String body, String htmlBody) {
+    this(key, type, recipient, subject, body);
+    this.htmlBody = htmlBody;
+  }
   public Long getId() { return id; }
   public String getEventKey() { return eventKey; }
   public String getRecipient() { return recipient; }
   public String getSubject() { return subject; }
   public String getBody() { return body; }
+  public String getHtmlBody() { return htmlBody; }
   public TransactionalEmailStatus getDeliveryStatus() { return deliveryStatus; }
   public void setDeliveryStatus(TransactionalEmailStatus value) { this.deliveryStatus = value; }
   public int getAttempts() { return attempts; }

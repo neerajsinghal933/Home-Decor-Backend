@@ -12,6 +12,7 @@ import com.innernest.decor.catalog.TagRepository;
 import com.innernest.decor.catalog.TagRequest;
 import com.innernest.decor.catalog.TagResponse;
 import com.innernest.decor.common.BusinessRuleException;
+import com.innernest.decor.common.DuplicateResourceException;
 import com.innernest.decor.common.ResourceNotFoundException;
 import com.innernest.decor.order.Order;
 import com.innernest.decor.order.OrderRepository;
@@ -31,6 +32,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.Locale;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -40,6 +43,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AdminService {
+  private static final String DUPLICATE_PRODUCT_NAME = "A product with that name already exists. Choose a unique name.";
+
   private final ProductRepository products;
   private final CategoryRepository categories;
   private final OrderRepository orders;
@@ -136,7 +141,7 @@ public class AdminService {
   public ProductResponse createProduct(AdminProductRequest request) {
     Product product = new Product();
     applyProduct(product, request);
-    return ProductResponse.from(products.save(product));
+    return ProductResponse.from(saveProduct(product));
   }
 
   @Transactional
@@ -144,7 +149,7 @@ public class AdminService {
     Product product = products.findById(id).orElseThrow(() -> new ResourceNotFoundException("Product not found"));
     Set<String> oldImageUrls = productImageUrls(product);
     applyProduct(product, request);
-    Product saved = products.save(product);
+    Product saved = saveProduct(product);
     Set<String> retainedImageUrls = productImageUrls(saved);
     oldImageUrls.stream()
         .filter(url -> !retainedImageUrls.contains(url))
@@ -236,9 +241,13 @@ public class AdminService {
   }
 
   private void applyProduct(Product product, AdminProductRequest request) {
+    String name = request.name().trim();
+    if (products.findByNormalizedName(name).filter(existing -> !existing.getId().equals(product.getId())).isPresent()) {
+      throw new DuplicateResourceException(DUPLICATE_PRODUCT_NAME);
+    }
     product.setSku(request.sku().trim());
     product.setSlug(request.slug().trim());
-    product.setName(request.name().trim());
+    product.setName(name);
     product.setDescription(blankToNull(request.description()));
     product.setCategory(categories.findBySlug(request.categoryId())
         .or(() -> parseId(request.categoryId()).flatMap(categories::findById))
@@ -246,12 +255,22 @@ public class AdminService {
     List<AdminProductSizeVariantRequest> requestedVariants = request.sizeVariants() == null
         ? List.of() : request.sizeVariants();
     Set<String> normalizedSizes = new java.util.HashSet<>();
+    if (request.old() != null && requestedVariants.isEmpty() && request.old().compareTo(request.price()) <= 0) {
+      throw new BusinessRuleException("Default compare-at price must be greater than selling price");
+    }
     for (AdminProductSizeVariantRequest variant : requestedVariants) {
       String normalized = variant.size().trim().toLowerCase(Locale.ROOT);
       if (!normalizedSizes.add(normalized)) throw new BusinessRuleException("Each size must be unique");
+      if (variant.compareAtPrice() != null && variant.compareAtPrice().compareTo(variant.price()) <= 0) {
+        throw new BusinessRuleException("Compare-at price must be greater than selling price for " + variant.size().trim());
+      }
+      if (variant.compareAtPrice() == null && request.old() != null && request.old().compareTo(variant.price()) <= 0) {
+        throw new BusinessRuleException("Default compare-at price must be greater than selling price for " + variant.size().trim()
+            + ", or set a size-specific compare-at price");
+      }
     }
     product.replaceSizeVariants(requestedVariants.stream()
-        .map(variant -> new ProductSizeVariantInput(variant.size(), variant.price()))
+        .map(variant -> new ProductSizeVariantInput(variant.size(), variant.price(), variant.compareAtPrice()))
         .toList());
     product.setPrice(requestedVariants.isEmpty() ? request.price() : requestedVariants.get(0).price());
     product.setCompareAtPrice(request.old());
@@ -289,6 +308,19 @@ public class AdminService {
           .forEach(imageUrls::add);
     }
     product.replaceImages(imageUrls);
+  }
+
+  private Product saveProduct(Product product) {
+    try {
+      return products.saveAndFlush(product);
+    } catch (DataIntegrityViolationException ex) {
+      if (ex.getCause() instanceof ConstraintViolationException violation
+          && violation.getConstraintName() != null
+          && violation.getConstraintName().toLowerCase(Locale.ROOT).contains("normalized_name")) {
+        throw new DuplicateResourceException(DUPLICATE_PRODUCT_NAME);
+      }
+      throw ex;
+    }
   }
 
   private boolean allowed(OrderStatus from, OrderStatus to) {

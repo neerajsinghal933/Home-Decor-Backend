@@ -10,5 +10,6 @@ public record SavedAddressRequest(
     @Size(max = 120) String city,
     @Size(max = 120) String state,
     @Size(max = 20) String pincode,
-    @Size(max = 180) String landmark) {
+    @Size(max = 180) String landmark,
+    @Size(min = 2, max = 2) String country) {
 }

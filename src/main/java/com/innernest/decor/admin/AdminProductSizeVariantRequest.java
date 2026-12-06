@@ -8,5 +8,6 @@ import java.math.BigDecimal;
 
 public record AdminProductSizeVariantRequest(
     @NotBlank @Size(max = 60) String size,
-    @NotNull @DecimalMin("0.01") BigDecimal price) {
+    @NotNull @DecimalMin("0.01") BigDecimal price,
+    @DecimalMin("0.01") BigDecimal compareAtPrice) {
 }

@@ -172,6 +172,7 @@ public class Product {
       variant.setProduct(this);
       variant.setSizeLabel(row.size().trim());
       variant.setPrice(row.price());
+      variant.setCompareAtPrice(row.compareAtPrice());
       variant.setDisplayOrder(i);
       replacements.add(variant);
     }

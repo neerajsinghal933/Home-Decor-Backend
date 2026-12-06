@@ -65,6 +65,7 @@ public class OrderService {
     order.setCustomerName(request.fullName());
     order.setCustomerPhone(request.phone());
     order.setCustomerEmail(request.email());
+    order.setCountry(countryCodeOrIndia(request.country()));
     order.setAddress(request.address());
     order.setCity(request.city());
     order.setState(request.state());
@@ -113,6 +114,10 @@ public class OrderService {
     Order saved = orders.save(order);
     cart.getItems().clear();
     return saved;
+  }
+
+  private String countryCodeOrIndia(String value) {
+    return value == null || value.isBlank() ? "IN" : value.trim().toUpperCase(java.util.Locale.ROOT);
   }
 
   @Transactional(readOnly = true)

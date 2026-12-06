@@ -8,7 +8,8 @@ public record SavedAddressResponse(
     String city,
     String state,
     String pincode,
-    String landmark) {
+    String landmark,
+    String country) {
   static SavedAddressResponse from(SavedAddress address) {
     return new SavedAddressResponse(
         address.getId(),
@@ -18,6 +19,7 @@ public record SavedAddressResponse(
         address.getCity(),
         address.getState(),
         address.getPincode(),
-        address.getLandmark());
+        address.getLandmark(),
+        address.getCountry());
   }
 }

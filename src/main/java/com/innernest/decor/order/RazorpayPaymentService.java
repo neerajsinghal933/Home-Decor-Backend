@@ -47,7 +47,7 @@ public class RazorpayPaymentService {
     ensurePaymentVerificationConfigured();
     CreateOrderRequest onlineRequest = new CreateOrderRequest(
         request.fullName(), request.phone(), request.email(), request.address(), request.city(), request.state(),
-        request.pincode(), request.landmark(), "Razorpay", request.deliveryMethod(), request.promoCode());
+        request.pincode(), request.landmark(), "Razorpay", request.deliveryMethod(), request.promoCode(), request.country());
     RazorpayPaymentAttemptService.PendingAttempt pending = attempts.createOrReuse(onlineRequest);
     RazorpayPaymentAttempt attempt = pending.attempt();
     long amountPaise = toPaise(attempt.getTotal());

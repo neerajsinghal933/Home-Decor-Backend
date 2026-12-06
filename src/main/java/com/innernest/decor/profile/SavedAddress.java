@@ -28,6 +28,9 @@ public class SavedAddress {
 
   private String phone;
 
+  @Column(nullable = false, length = 2)
+  private String country = "IN";
+
   @Column(nullable = false, length = 500)
   private String address;
 
@@ -46,6 +49,8 @@ public class SavedAddress {
   public void setFullName(String fullName) { this.fullName = fullName; }
   public String getPhone() { return phone; }
   public void setPhone(String phone) { this.phone = phone; }
+  public String getCountry() { return country; }
+  public void setCountry(String country) { this.country = country; }
   public String getAddress() { return address; }
   public void setAddress(String address) { this.address = address; }
   public String getCity() { return city; }

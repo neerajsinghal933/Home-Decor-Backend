@@ -109,6 +109,7 @@ public class ProfileService {
   private void apply(SavedAddress address, SavedAddressRequest request) {
     address.setFullName(request.fullName().trim());
     address.setPhone(blankToNull(request.phone()));
+    address.setCountry(countryCodeOrIndia(request.country()));
     address.setAddress(request.address().trim());
     address.setCity(blankToNull(request.city()));
     address.setState(blankToNull(request.state()));
@@ -118,5 +119,10 @@ public class ProfileService {
 
   private String blankToNull(String value) {
     return value == null || value.isBlank() ? null : value.trim();
+  }
+
+  private String countryCodeOrIndia(String value) {
+    String country = blankToNull(value);
+    return country == null ? "IN" : country.toUpperCase(java.util.Locale.ROOT);
   }
 }

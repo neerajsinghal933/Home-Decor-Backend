@@ -28,6 +28,9 @@ public class ProductSizeVariant {
   @Column(nullable = false)
   private BigDecimal price;
 
+  @Column(name = "compare_at_price")
+  private BigDecimal compareAtPrice;
+
   @Column(name = "display_order", nullable = false)
   private int displayOrder;
 
@@ -38,6 +41,8 @@ public class ProductSizeVariant {
   public void setSizeLabel(String sizeLabel) { this.sizeLabel = sizeLabel; }
   public BigDecimal getPrice() { return price; }
   public void setPrice(BigDecimal price) { this.price = price; }
+  public BigDecimal getCompareAtPrice() { return compareAtPrice; }
+  public void setCompareAtPrice(BigDecimal compareAtPrice) { this.compareAtPrice = compareAtPrice; }
   public int getDisplayOrder() { return displayOrder; }
   public void setDisplayOrder(int displayOrder) { this.displayOrder = displayOrder; }
 }

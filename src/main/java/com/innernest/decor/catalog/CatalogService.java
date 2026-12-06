@@ -25,7 +25,10 @@ public class CatalogService {
 
   @Transactional(readOnly = true)
   public List<CategoryResponse> categories() {
-    return categories.findByActiveTrueOrderByDisplayOrderAsc().stream().map(CategoryResponse::from).toList();
+    return categories.findByActiveTrueOrderByDisplayOrderAsc().stream()
+        .map(category -> CategoryResponse.from(category,
+            products.countByCategoryIdAndStatus(category.getId(), ProductStatus.ACTIVE)))
+        .toList();
   }
 
   @Transactional(readOnly = true)
@@ -53,6 +56,14 @@ public class CatalogService {
   @Transactional(readOnly = true)
   public ProductResponse product(Long id) {
     Product product = products.findWithImagesById(id)
+        .filter(item -> item.getStatus() == ProductStatus.ACTIVE)
+        .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
+    return ProductResponse.from(product);
+  }
+
+  @Transactional(readOnly = true)
+  public ProductResponse productByName(String name) {
+    Product product = products.findByNormalizedName(name)
         .filter(item -> item.getStatus() == ProductStatus.ACTIVE)
         .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
     return ProductResponse.from(product);

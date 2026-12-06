@@ -10,10 +10,11 @@ public record CreateOrderRequest(
     @NotBlank @Email @Size(max = 180) String email,
     @NotBlank @Size(max = 300) String address,
     @NotBlank @Size(max = 120) String city,
-    @NotBlank @Size(max = 120) String state,
-    @NotBlank @Size(max = 20) String pincode,
+    @Size(max = 120) String state,
+    @Size(max = 20) String pincode,
     @Size(max = 180) String landmark,
     @Size(max = 80) String paymentMethod,
     @Size(max = 80) String deliveryMethod,
-    @Size(max = 80) String promoCode) {
+    @Size(max = 80) String promoCode,
+    @Size(min = 2, max = 2) String country) {
 }

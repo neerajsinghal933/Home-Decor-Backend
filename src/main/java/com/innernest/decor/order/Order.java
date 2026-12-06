@@ -41,6 +41,8 @@ public class Order {
   private String customerName;
   private String customerPhone;
   private String customerEmail;
+  @Column(nullable = false, length = 2)
+  private String country = "IN";
   private String address;
   private String city;
   private String state;
@@ -95,6 +97,8 @@ public class Order {
   public void setCustomerPhone(String customerPhone) { this.customerPhone = customerPhone; }
   public String getCustomerEmail() { return customerEmail; }
   public void setCustomerEmail(String customerEmail) { this.customerEmail = customerEmail; }
+  public String getCountry() { return country; }
+  public void setCountry(String country) { this.country = country; }
   public String getAddress() { return address; }
   public void setAddress(String address) { this.address = address; }
   public String getCity() { return city; }

@@ -19,7 +19,7 @@ public record OrderResponse(
     return new OrderResponse(
         order.getOrderNumber(),
         order.getCreatedAt(),
-        new OrderCustomerResponse(order.getCustomerName(), order.getCustomerPhone(), order.getCustomerEmail(), order.getAddress(), order.getCity(), order.getState(), order.getPincode(), order.getLandmark()),
+        new OrderCustomerResponse(order.getCustomerName(), order.getCustomerPhone(), order.getCustomerEmail(), order.getAddress(), order.getCity(), order.getState(), order.getPincode(), order.getLandmark(), order.getCountry()),
         paymentLabel(order.getPaymentStatus()),
         order.getPaymentMethod(),
         order.getDeliveryMethod(),

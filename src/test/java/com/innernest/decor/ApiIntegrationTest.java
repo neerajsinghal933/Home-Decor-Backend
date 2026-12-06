@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.notNullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
@@ -24,7 +25,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.autoconfigure.web.servlet.MultipartProperties;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
@@ -55,6 +58,8 @@ class ApiIntegrationTest {
   MockMvc mvc;
   @Autowired
   JdbcTemplate jdbc;
+  @Autowired
+  MultipartProperties multipartProperties;
   @MockitoBean
   RazorpayOrdersClient razorpayOrdersClient;
   @MockitoBean
@@ -67,6 +72,25 @@ class ApiIntegrationTest {
     when(razorpayRefundsClient.createNormalRefund(anyString(), anyLong(), anyString(), anyString(), anyString()))
         .thenAnswer(invocation -> new RazorpayRefundResult("rfnd_" + invocation.getArgument(2), invocation.getArgument(0),
             invocation.getArgument(1), "INR", "pending", null));
+  }
+
+  @Test
+  void productImagesAllowUploadsUpToTenMegabytes() {
+    assertEquals(10 * 1024 * 1024, multipartProperties.getMaxFileSize().toBytes());
+    assertEquals(10 * 1024 * 1024, multipartProperties.getMaxRequestSize().toBytes());
+  }
+
+  @Test
+  void categoryResponseIncludesTheActiveProductCount() throws Exception {
+    long expected = jdbc.queryForObject("""
+        select count(*) from products p
+        join categories c on c.id = p.category_id
+        where c.name = 'Wall Whispers' and p.status = 'ACTIVE'
+        """, Long.class);
+
+    mvc.perform(get("/api/categories"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[?(@.name == 'Wall Whispers')].productCount").value(hasItem((int) expected)));
   }
 
   @Test
@@ -581,16 +605,47 @@ class ApiIntegrationTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.price").value(1888.0));
 
+    mvc.perform(get("/api/products/by-name").param("name", "qa admin vase"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.productPath").value("#product/QA%20Admin%20Vase"));
+
+    mvc.perform(post("/api/admin/products")
+            .header("Authorization", "Bearer " + adminToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(adminProductJson("IND-QA-DUP", "qa-admin-vase-copy", "  qa ADMIN vase  ", 1888)))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.message").value("A product with that name already exists. Choose a unique name."));
+
     mvc.perform(put("/api/admin/products/" + productId)
             .header("Authorization", "Bearer " + adminToken)
             .contentType(MediaType.APPLICATION_JSON)
-            .content(adminProductJson("IND-QA-001", "qa-admin-vase", "QA Admin Vase Updated", 1999)))
+            .content(adminProductJson("IND-QA-001", "qa-admin-vase", "Textured Ceramic Vase", 1999)))
+        .andExpect(status().isConflict());
+    assertThrows(DuplicateKeyException.class, () -> jdbc.update("update products set name = ? where id = ?",
+        "  textured Ceramic Vase  ", Long.valueOf(productId)));
+
+    String updatedName = "QA Café / Vase #1 + 20%";
+    mvc.perform(put("/api/admin/products/" + productId)
+            .header("Authorization", "Bearer " + adminToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(adminProductJson("IND-QA-001", "qa-admin-vase", updatedName, 1999)))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.name").value("QA Admin Vase Updated"));
+        .andExpect(jsonPath("$.name").value(updatedName))
+        .andExpect(jsonPath("$.productPath").value("#product/QA%20Caf%C3%A9%20%2F%20Vase%20%231%20%2B%2020%25"));
+
+    mvc.perform(get("/api/products/by-name").param("name", updatedName))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.name").value(updatedName));
+    mvc.perform(get("/api/products/" + productId))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.name").value(updatedName));
 
     mvc.perform(delete("/api/admin/products/" + productId).header("Authorization", "Bearer " + adminToken))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("INACTIVE"));
+
+    mvc.perform(get("/api/products/by-name").param("name", updatedName))
+        .andExpect(status().isNotFound());
 
     mvc.perform(delete("/api/admin/products/" + productId + "/permanent")
             .header("Authorization", "Bearer " + adminToken))
@@ -854,11 +909,18 @@ class ApiIntegrationTest {
   @Test
   void adminSizePricesDriveCatalogCartAndRazorpayAmount() throws Exception {
     String admin = adminToken("size-price-admin", "size-price-admin@example.com");
+    mvc.perform(post("/api/admin/products")
+            .header("Authorization", "Bearer " + admin)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(adminProductJson("INVALID-DISCOUNT-001", "invalid-default-discount", "Invalid Discount", 1000)
+                .replace("\"old\":null", "\"old\":850")))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value("Default compare-at price must be greater than selling price"));
     String productJson = adminProductJson("SIZE-QA-001", "size-price-wall-art", "Size Price Wall Art", 999)
         .replace("\"image\":\"assets/crops/prod-vase.png\"",
             "\"image\":\"assets/crops/prod-vase.png\",\"sizeVariants\":["
-                + "{\"size\":\"Medium (16 x 20 in)\",\"price\":1299},"
-                + "{\"size\":\"Large (20 x 25 in)\",\"price\":1899}]");
+                + "{\"size\":\"Medium (16 x 20 in)\",\"price\":1299,\"compareAtPrice\":1599},"
+                + "{\"size\":\"Large (20 x 25 in)\",\"price\":1899,\"compareAtPrice\":2399}]");
     String created = mvc.perform(post("/api/admin/products")
             .header("Authorization", "Bearer " + admin)
             .contentType(MediaType.APPLICATION_JSON)
@@ -866,19 +928,28 @@ class ApiIntegrationTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.price").value(1299))
         .andExpect(jsonPath("$.sizeVariants.length()").value(2))
+        .andExpect(jsonPath("$.sizeVariants[0].compareAtPrice").value(1599))
         .andExpect(jsonPath("$.sizeVariants[1].size").value("Large (20 x 25 in)"))
         .andReturn().getResponse().getContentAsString();
     long productId = Long.parseLong(created.split("\"id\":")[1].split(",")[0]);
     mvc.perform(put("/api/admin/products/" + productId)
             .header("Authorization", "Bearer " + admin)
             .contentType(MediaType.APPLICATION_JSON)
+            .content(productJson.replace("\"compareAtPrice\":1599", "\"compareAtPrice\":1299")))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value("Compare-at price must be greater than selling price for Medium (16 x 20 in)"));
+    mvc.perform(put("/api/admin/products/" + productId)
+            .header("Authorization", "Bearer " + admin)
+            .contentType(MediaType.APPLICATION_JSON)
             .content(productJson.replace("\"price\":1899", "\"price\":1999")))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.sizeVariants[1].price").value(1999));
+        .andExpect(jsonPath("$.sizeVariants[1].price").value(1999))
+        .andExpect(jsonPath("$.sizeVariants[1].compareAtPrice").value(2399));
     mvc.perform(get("/api/products/" + productId))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.sizeVariants.length()").value(2))
-        .andExpect(jsonPath("$.sizeVariants[1].price").value(1999));
+        .andExpect(jsonPath("$.sizeVariants[1].price").value(1999))
+        .andExpect(jsonPath("$.sizeVariants[1].compareAtPrice").value(2399));
 
     mvc.perform(post("/api/cart/items")
             .header("X-Session-Id", "invalid-size-price-session")
@@ -1243,7 +1314,7 @@ class ApiIntegrationTest {
           "slug":"%s",
           "name":"%s",
           "description":"A QA-created decor product.",
-          "categoryId":"vases",
+          "categoryId":"earth-form",
           "price":%d,
           "old":null,
           "badge":"New",
